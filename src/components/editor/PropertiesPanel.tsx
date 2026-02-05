@@ -462,6 +462,136 @@ function BackgroundImageUpload({
   );
 }
 
+// Image source upload component specifically for Image components
+// This sets the src content field directly instead of using backgroundImage
+function ImageSourceUpload({
+  currentSrc,
+  onImageChange,
+  onRemoveImage,
+}: {
+  currentSrc?: string;
+  onImageChange: (src: string) => void;
+  onRemoveImage: () => void;
+}) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isUploading, setIsUploading] = useState(false);
+
+  const handleFileSelect = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    if (!validTypes.includes(file.type)) {
+      alert('Please select a valid image file (JPG, PNG, GIF, or WebP)');
+      return;
+    }
+
+    // Check file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      alert('Image must be less than 5MB');
+      return;
+    }
+
+    setIsUploading(true);
+
+    try {
+      // Convert to base64
+      const reader = new FileReader();
+      reader.onload = () => {
+        const base64 = reader.result as string;
+        onImageChange(base64);
+        setIsUploading(false);
+      };
+      reader.onerror = () => {
+        alert('Failed to read image file');
+        setIsUploading(false);
+      };
+      reader.readAsDataURL(file);
+    } catch {
+      alert('Failed to upload image');
+      setIsUploading(false);
+    }
+
+    // Reset input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  }, [onImageChange]);
+
+  return (
+    <div className="flex flex-col gap-2">
+      {/* Hidden file input */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/gif,image/webp"
+        onChange={handleFileSelect}
+        className="hidden"
+      />
+
+      {/* Upload button or preview */}
+      {!currentSrc ? (
+        <button
+          onClick={() => fileInputRef.current?.click()}
+          disabled={isUploading}
+          className="flex items-center justify-center gap-2 w-full py-3 bg-zinc-800 hover:bg-zinc-700 border border-dashed border-zinc-600 hover:border-zinc-500 rounded-lg text-xs text-zinc-400 hover:text-zinc-300 transition-colors disabled:opacity-50"
+        >
+          {isUploading ? (
+            <span>Uploading...</span>
+          ) : (
+            <>
+              <RiUploadCloud2Line size={16} />
+              <span>Upload Image</span>
+            </>
+          )}
+        </button>
+      ) : (
+        <div className="space-y-2">
+          {/* Image preview */}
+          <div className="relative group">
+            <div
+              className="w-full h-24 rounded-lg border border-zinc-600 overflow-hidden bg-zinc-800"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={currentSrc}
+                alt="Preview"
+                className="w-full h-full object-contain"
+              />
+            </div>
+            {/* Overlay with actions */}
+            <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity rounded-lg flex items-center justify-center gap-2">
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                className="p-2 bg-zinc-800 hover:bg-zinc-700 rounded-lg text-white transition-colors"
+                title="Replace image"
+              >
+                <RiImageLine size={14} />
+              </button>
+              <button
+                onClick={onRemoveImage}
+                className="p-2 bg-red-900/80 hover:bg-red-800 rounded-lg text-white transition-colors"
+                title="Remove image"
+              >
+                <RiDeleteBinLine size={14} />
+              </button>
+            </div>
+          </div>
+
+          {/* Remove button */}
+          <button
+            onClick={onRemoveImage}
+            className="w-full text-[10px] text-red-400 hover:text-red-300 py-1 transition-colors"
+          >
+            Remove Image
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function SelectField({
   label,
   value,
@@ -733,9 +863,9 @@ export default function PropertiesPanel() {
           );
         })()}
 
-        {/* Fill & Stroke (for shapes) */}
-        {(el.type === 'rectangle' || el.type === 'frame' || el.type === 'button') && (() => {
-          const s = el as RectangleElement | FrameElement | ButtonElement;
+        {/* Fill & Stroke (for rectangle and button - basic color picker) */}
+        {(el.type === 'rectangle' || el.type === 'button') && (() => {
+          const s = el as RectangleElement | ButtonElement;
           return (
             <>
               <SectionTitle>Fill & Stroke</SectionTitle>
@@ -755,6 +885,46 @@ export default function PropertiesPanel() {
                   min={0}
                 />
               </div>
+            </>
+          );
+        })()}
+
+        {/* Fill & Stroke for frames - with opacity control */}
+        {el.type === 'frame' && (() => {
+          const f = el as FrameElement;
+          return (
+            <>
+              <SectionTitle>Fill & Stroke</SectionTitle>
+              <EnhancedColorPicker
+                label="Fill Color"
+                color={f.fill || '#ffffff'}
+                opacity={f.fillOpacity ?? 1}
+                onColorChange={(v) => update({ fill: v } as Partial<CanvasElement>)}
+                onOpacityChange={(v) => update({ fillOpacity: v } as Partial<CanvasElement>)}
+              />
+              <ColorField label="Stroke" value={f.stroke} onChange={(v) => update({ stroke: v } as Partial<CanvasElement>)} />
+              <div className="grid grid-cols-2 gap-2">
+                <PropInput
+                  label="Stroke Width"
+                  value={f.strokeWidth}
+                  onChange={(v) => update({ strokeWidth: Number(v) } as Partial<CanvasElement>)}
+                  min={0}
+                />
+                <PropInput
+                  label="Radius"
+                  value={f.cornerRadius}
+                  onChange={(v) => update({ cornerRadius: Number(v) } as Partial<CanvasElement>)}
+                  min={0}
+                />
+              </div>
+
+              {/* Background image for frames */}
+              <SectionTitle>Background Image</SectionTitle>
+              <BackgroundImageUpload
+                backgroundImage={f.backgroundImage}
+                onImageChange={(image) => update({ backgroundImage: image } as Partial<CanvasElement>)}
+                onRemoveImage={() => update({ backgroundImage: undefined } as Partial<CanvasElement>)}
+              />
             </>
           );
         })()}
@@ -860,16 +1030,19 @@ export default function PropertiesPanel() {
               {config.contentFields && Object.keys(config.contentFields).length > 0 && (
                 <>
                   <SectionTitle>Content</SectionTitle>
-                  {Object.entries(config.contentFields).map(([key, fieldConfig]) => (
-                    <PropInput
-                      key={key}
-                      label={fieldConfig.label}
-                      value={content[key] || ''}
-                      onChange={(v) => updateComponentContent(el.id, comp, key, v)}
-                      type="text"
-                      multiline={fieldConfig.multiline}
-                    />
-                  ))}
+                  {Object.entries(config.contentFields)
+                    // For Image components, skip 'src' field since we have dedicated upload
+                    .filter(([key]) => !(comp.componentType === 'image' && key === 'src'))
+                    .map(([key, fieldConfig]) => (
+                      <PropInput
+                        key={key}
+                        label={fieldConfig.label}
+                        value={content[key] || ''}
+                        onChange={(v) => updateComponentContent(el.id, comp, key, v)}
+                        type="text"
+                        multiline={fieldConfig.multiline}
+                      />
+                    ))}
                 </>
               )}
 
@@ -888,24 +1061,40 @@ export default function PropertiesPanel() {
                 </>
               )}
 
-              {/* Background color and image */}
-              <SectionTitle>Appearance</SectionTitle>
+              {/* For Image component type - special image upload that sets src */}
+              {comp.componentType === 'image' && (
+                <>
+                  <SectionTitle>Image Source</SectionTitle>
+                  <ImageSourceUpload
+                    currentSrc={content.src}
+                    onImageChange={(src) => updateComponentContent(el.id, comp, 'src', src)}
+                    onRemoveImage={() => updateComponentContent(el.id, comp, 'src', '')}
+                  />
+                </>
+              )}
 
-              {/* Enhanced color picker with opacity */}
-              <EnhancedColorPicker
-                label="Background Color"
-                color={comp.fill || ''}
-                opacity={comp.fillOpacity ?? 1}
-                onColorChange={(v) => update({ fill: v } as Partial<CanvasElement>)}
-                onOpacityChange={(v) => update({ fillOpacity: v } as Partial<CanvasElement>)}
-              />
+              {/* Background color and image - not shown for Image components */}
+              {comp.componentType !== 'image' && (
+                <>
+                  <SectionTitle>Appearance</SectionTitle>
 
-              {/* Background image upload */}
-              <BackgroundImageUpload
-                backgroundImage={comp.backgroundImage}
-                onImageChange={(image) => update({ backgroundImage: image } as Partial<CanvasElement>)}
-                onRemoveImage={() => update({ backgroundImage: undefined } as Partial<CanvasElement>)}
-              />
+                  {/* Enhanced color picker with opacity */}
+                  <EnhancedColorPicker
+                    label="Background Color"
+                    color={comp.fill || ''}
+                    opacity={comp.fillOpacity ?? 1}
+                    onColorChange={(v) => update({ fill: v } as Partial<CanvasElement>)}
+                    onOpacityChange={(v) => update({ fillOpacity: v } as Partial<CanvasElement>)}
+                  />
+
+                  {/* Background image upload */}
+                  <BackgroundImageUpload
+                    backgroundImage={comp.backgroundImage}
+                    onImageChange={(image) => update({ backgroundImage: image } as Partial<CanvasElement>)}
+                    onRemoveImage={() => update({ backgroundImage: undefined } as Partial<CanvasElement>)}
+                  />
+                </>
+              )}
 
               <PropInput
                 label="Corner Radius"

@@ -50,9 +50,11 @@ export interface RectangleElement extends BaseElement {
 export interface FrameElement extends BaseElement {
   type: 'frame';
   fill: string;
+  fillOpacity: number; // 0-1 opacity for fill color
   stroke: string;
   strokeWidth: number;
   cornerRadius: number;
+  backgroundImage?: BackgroundImage;
   // Auto-layout properties
   layoutMode: 'none' | 'horizontal' | 'vertical';
   spacing: number;

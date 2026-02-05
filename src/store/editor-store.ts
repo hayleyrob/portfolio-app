@@ -60,6 +60,7 @@ const defaultFrame: Omit<FrameElement, 'id' | 'name' | 'x' | 'y' | 'zIndex'> = {
   locked: false,
   parentId: null,
   fill: '#ffffff',
+  fillOpacity: 1,
   stroke: '#e2e8f0',
   strokeWidth: 1,
   cornerRadius: 0,

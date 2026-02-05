@@ -2,7 +2,7 @@
 
 import { useRef, useCallback, useEffect, useState } from 'react';
 import { useEditorStore } from '@/store/editor-store';
-import type { CanvasElement, TextElement, ButtonElement, ImageElement, ComponentElement } from '@/types/editor';
+import type { CanvasElement, TextElement, ButtonElement, ImageElement, ComponentElement, FrameElement } from '@/types/editor';
 import {
   colorValues,
   getComponentBgColor,
@@ -92,7 +92,7 @@ function CanvasElementView({
     }
 
     case 'frame': {
-      const f = element;
+      const f = element as FrameElement;
       const layoutStyle: React.CSSProperties = {};
       if (f.layoutMode !== 'none') {
         layoutStyle.display = 'flex';
@@ -101,11 +101,40 @@ function CanvasElementView({
         layoutStyle.alignItems = f.alignItems === 'start' ? 'flex-start' : f.alignItems === 'end' ? 'flex-end' : f.alignItems;
         layoutStyle.justifyContent = f.justifyContent === 'start' ? 'flex-start' : f.justifyContent === 'end' ? 'flex-end' : f.justifyContent;
       }
+
+      // Convert hex fill to rgba with opacity
+      const hexToRgbaFrame = (hex: string, alpha: number) => {
+        if (!hex || !hex.startsWith('#') || hex.length < 7) return hex;
+        const r = parseInt(hex.slice(1, 3), 16);
+        const g = parseInt(hex.slice(3, 5), 16);
+        const b = parseInt(hex.slice(5, 7), 16);
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      };
+
+      const frameFill = f.fill || '#ffffff';
+      const frameOpacity = f.fillOpacity ?? 1;
+      const frameBgColor = frameFill.startsWith('#') && frameFill.length >= 7
+        ? hexToRgbaFrame(frameFill, frameOpacity)
+        : frameFill;
+
+      // Build background style with optional image
+      const bgImage = f.backgroundImage;
+      const frameBackgroundStyle: React.CSSProperties = {
+        backgroundColor: frameBgColor,
+      };
+
+      if (bgImage?.src) {
+        frameBackgroundStyle.backgroundImage = `url(${bgImage.src})`;
+        frameBackgroundStyle.backgroundSize = bgImage.size;
+        frameBackgroundStyle.backgroundPosition = bgImage.position.replace('-', ' ');
+        frameBackgroundStyle.backgroundRepeat = 'no-repeat';
+      }
+
       return (
         <div
           style={{
             ...baseStyle,
-            background: f.fill,
+            ...frameBackgroundStyle,
             borderRadius: f.cornerRadius,
             border: f.stroke ? `${f.strokeWidth}px solid ${f.stroke}` : undefined,
             padding: `${f.paddingTop}px ${f.paddingRight}px ${f.paddingBottom}px ${f.paddingLeft}px`,
