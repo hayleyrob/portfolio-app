@@ -1,0 +1,21 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  canvasData  String   @default("[]")
+  settings    String   @default("{}")
+  published   Boolean  @default(false)
+  publishedAt DateTime?
+  publishedHtml String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
